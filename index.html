@@ -1,0 +1,927 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Salary Predictor | KNN Regression</title>
+  <meta name="description" content="Predict salary using a KNN Regression model trained on Years of Experience." />
+  <style>
+    :root {
+      --bg-0: #060713;
+      --bg-1: #0b1022;
+      --bg-2: #0f1730;
+      --surface: rgba(255, 255, 255, 0.08);
+      --surface-strong: rgba(255, 255, 255, 0.12);
+      --text: #edf2ff;
+      --muted: #a8b4d8;
+      --primary: #47b6ff;
+      --secondary: #8a5dff;
+      --accent: #39e6ff;
+      --success: #52f2a6;
+      --danger: #ff6b8f;
+      --glow-blue: 0 0 30px rgba(71, 182, 255, 0.55);
+      --glow-purple: 0 0 30px rgba(138, 93, 255, 0.5);
+      --radius-lg: 22px;
+      --radius-md: 16px;
+      --radius-sm: 12px;
+      --shadow-soft: 0 12px 40px rgba(0, 0, 0, 0.38);
+      --border-glow: linear-gradient(120deg, rgba(71, 182, 255, 0.75), rgba(138, 93, 255, 0.75), rgba(57, 230, 255, 0.75));
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      min-height: 100vh;
+      font-family: "Segoe UI", "Poppins", "Trebuchet MS", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 15% 20%, rgba(71, 182, 255, 0.16), transparent 28%),
+        radial-gradient(circle at 80% 10%, rgba(138, 93, 255, 0.18), transparent 28%),
+        radial-gradient(circle at 50% 90%, rgba(57, 230, 255, 0.12), transparent 30%),
+        linear-gradient(180deg, var(--bg-1), var(--bg-0) 45%, #05060f 100%);
+      overflow-x: hidden;
+      line-height: 1.6;
+      position: relative;
+    }
+
+    /* Floating particle canvas */
+    #particleCanvas {
+      position: fixed;
+      inset: 0;
+      z-index: -3;
+      opacity: 0.7;
+      pointer-events: none;
+    }
+
+    .container {
+      width: min(1120px, 92%);
+      margin-inline: auto;
+    }
+
+    .glass {
+      background: var(--surface);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: var(--shadow-soft);
+      border-radius: var(--radius-lg);
+    }
+
+    .glow-border {
+      position: relative;
+      isolation: isolate;
+    }
+
+    .glow-border::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      background: var(--border-glow);
+      z-index: -1;
+      filter: blur(8px);
+      opacity: 0.7;
+      animation: hueCycle 6s linear infinite;
+    }
+
+    @keyframes hueCycle {
+      from { filter: blur(8px) hue-rotate(0deg); }
+      to { filter: blur(8px) hue-rotate(360deg); }
+    }
+
+    /* Navbar */
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(6, 9, 24, 0.62);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.95rem 0;
+    }
+
+    .logo {
+      font-size: 1.1rem;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      background: linear-gradient(90deg, var(--accent), var(--primary), #c2afff);
+      -webkit-background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 20px rgba(71, 182, 255, 0.45);
+      white-space: nowrap;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 1rem;
+      list-style: none;
+      align-items: center;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      padding: 0.4rem 0.7rem;
+      border-radius: 10px;
+      transition: all 0.25s ease;
+      font-weight: 500;
+    }
+
+    .nav-links a:hover,
+    .nav-links a:focus-visible {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.08);
+      box-shadow: var(--glow-blue);
+      outline: none;
+    }
+
+    .menu-btn {
+      display: none;
+      border: 0;
+      background: transparent;
+      color: var(--text);
+      font-size: 1.35rem;
+      cursor: pointer;
+    }
+
+    /* Hero */
+    .hero {
+      padding: 6.5rem 0 4.5rem;
+      position: relative;
+      overflow: clip;
+    }
+
+    .hero-grid {
+      display: grid;
+      gap: 2rem;
+      grid-template-columns: 1.15fr 0.85fr;
+      align-items: center;
+    }
+
+    .hero h1 {
+      font-size: clamp(2rem, 4.2vw, 3.6rem);
+      line-height: 1.12;
+      letter-spacing: 0.2px;
+      margin-bottom: 0.9rem;
+      text-wrap: balance;
+    }
+
+    .hero p {
+      color: var(--muted);
+      max-width: 58ch;
+      margin-bottom: 1.6rem;
+      font-size: clamp(1rem, 1.7vw, 1.12rem);
+    }
+
+    .cta-btn,
+    .predict-btn {
+      border: 0;
+      color: #ffffff;
+      font-weight: 650;
+      letter-spacing: 0.3px;
+      padding: 0.88rem 1.4rem;
+      border-radius: 999px;
+      background: linear-gradient(120deg, var(--primary), var(--secondary));
+      box-shadow: var(--glow-blue), var(--glow-purple);
+      cursor: pointer;
+      transition: transform 0.28s ease, box-shadow 0.28s ease, filter 0.28s ease;
+    }
+
+    .cta-btn:hover,
+    .predict-btn:hover {
+      transform: translateY(-2px) scale(1.02);
+      box-shadow: 0 0 35px rgba(71, 182, 255, 0.62), 0 0 35px rgba(138, 93, 255, 0.58);
+      filter: brightness(1.05);
+    }
+
+    .cta-btn:active,
+    .predict-btn:active {
+      transform: translateY(0);
+    }
+
+    .hero-visual {
+      position: relative;
+      min-height: 330px;
+      display: grid;
+      place-items: center;
+    }
+
+    .orb {
+      position: absolute;
+      border-radius: 999px;
+      filter: blur(10px);
+      animation: float 8s ease-in-out infinite;
+      opacity: 0.9;
+    }
+
+    .orb.one {
+      width: 220px;
+      height: 220px;
+      background: radial-gradient(circle at 30% 30%, #8cd9ff, #2a6fff 65%, transparent 72%);
+      top: 15%;
+      left: 18%;
+      animation-delay: 0s;
+    }
+
+    .orb.two {
+      width: 190px;
+      height: 190px;
+      background: radial-gradient(circle at 65% 35%, #d2b3ff, #6933ff 68%, transparent 74%);
+      right: 10%;
+      top: 22%;
+      animation-delay: -1.8s;
+    }
+
+    .orb.three {
+      width: 150px;
+      height: 150px;
+      background: radial-gradient(circle at 45% 45%, #99ffff, #188dbe 68%, transparent 74%);
+      bottom: 10%;
+      left: 35%;
+      animation-delay: -3.2s;
+    }
+
+    .hero-card {
+      width: min(380px, 94%);
+      padding: 1.1rem 1.2rem;
+      border-radius: var(--radius-md);
+      background: rgba(8, 13, 35, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(9px);
+      box-shadow: var(--shadow-soft), var(--glow-blue);
+      transform: perspective(1000px) rotateX(8deg) rotateY(-10deg);
+      animation: tiltFloat 7s ease-in-out infinite;
+    }
+
+    .hero-card h3 {
+      font-size: 1rem;
+      margin-bottom: 0.55rem;
+      color: #f7f9ff;
+    }
+
+    .hero-card p {
+      margin: 0;
+      font-size: 0.95rem;
+      color: #c5d0f4;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0) translateX(0); }
+      50% { transform: translateY(-14px) translateX(8px); }
+    }
+
+    @keyframes tiltFloat {
+      0%, 100% { transform: perspective(1000px) rotateX(8deg) rotateY(-10deg) translateY(0); }
+      50% { transform: perspective(1000px) rotateX(6deg) rotateY(-6deg) translateY(-8px); }
+    }
+
+    /* Sections */
+    section {
+      padding: 4.6rem 0;
+      position: relative;
+    }
+
+    .section-title {
+      font-size: clamp(1.45rem, 3vw, 2.1rem);
+      margin-bottom: 0.5rem;
+      text-align: center;
+      text-wrap: balance;
+    }
+
+    .section-subtitle {
+      text-align: center;
+      color: var(--muted);
+      margin-bottom: 2rem;
+      max-width: 74ch;
+      margin-inline: auto;
+    }
+
+    /* Predict */
+    .predict-wrap {
+      padding: 1.2rem;
+    }
+
+    .predict-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      gap: 1rem;
+      align-items: center;
+    }
+
+    .predict-panel {
+      padding: 1.6rem;
+      border-radius: var(--radius-md);
+      background: rgba(9, 14, 37, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .field-label {
+      display: block;
+      margin-bottom: 0.55rem;
+      color: #cfdbff;
+      font-weight: 600;
+    }
+
+    .input-wrap {
+      position: relative;
+      margin-bottom: 1rem;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      border: 1px solid rgba(132, 178, 255, 0.45);
+      background: rgba(255, 255, 255, 0.07);
+      color: #f8faff;
+      border-radius: 14px;
+      padding: 0.95rem 1rem;
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.2s ease;
+    }
+
+    input[type="number"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(57, 230, 255, 0.22), var(--glow-blue);
+      transform: translateY(-1px);
+    }
+
+    .helper {
+      color: #b4c4ef;
+      font-size: 0.92rem;
+      margin-bottom: 1rem;
+    }
+
+    .predict-btn {
+      width: 100%;
+      border-radius: 14px;
+    }
+
+    .result-card {
+      padding: 1.35rem;
+      border-radius: var(--radius-md);
+      min-height: 180px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      background: rgba(8, 14, 38, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: var(--shadow-soft);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .result-card:hover {
+      transform: translateY(-3px) rotateX(4deg);
+      box-shadow: var(--shadow-soft), var(--glow-purple);
+    }
+
+    .result-title {
+      color: #cfdbff;
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      margin-bottom: 0.45rem;
+    }
+
+    .result-value {
+      font-size: clamp(1.3rem, 3vw, 2rem);
+      font-weight: 700;
+      color: #ffffff;
+      text-shadow: 0 0 20px rgba(57, 230, 255, 0.42);
+    }
+
+    .loading {
+      width: 44px;
+      height: 44px;
+      border: 4px solid rgba(255, 255, 255, 0.18);
+      border-top-color: var(--accent);
+      border-right-color: var(--primary);
+      border-radius: 50%;
+      animation: spin 0.95s linear infinite;
+      margin: 0 auto 0.9rem;
+      display: none;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Features */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+    }
+
+    .feature-card {
+      padding: 1.2rem;
+      border-radius: var(--radius-md);
+      background: rgba(9, 14, 37, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+      transform-style: preserve-3d;
+    }
+
+    .feature-card:hover {
+      transform: translateY(-6px) perspective(900px) rotateX(5deg) rotateY(-4deg);
+      box-shadow: var(--shadow-soft), var(--glow-blue);
+      border-color: rgba(71, 182, 255, 0.45);
+    }
+
+    .feature-card h3 {
+      margin-bottom: 0.5rem;
+      font-size: 1rem;
+      color: #f0f4ff;
+    }
+
+    .feature-card p {
+      color: #b7c6ec;
+      font-size: 0.95rem;
+    }
+
+    /* About */
+    .about-card {
+      padding: 1.45rem;
+      background: rgba(9, 14, 37, 0.58);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: var(--radius-md);
+      color: #ccdafc;
+    }
+
+    .about-card p + p {
+      margin-top: 0.9rem;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid rgba(255, 255, 255, 0.09);
+      padding: 1.6rem 0 2rem;
+      text-align: center;
+      color: #aab6d9;
+      background: rgba(7, 10, 24, 0.65);
+      backdrop-filter: blur(8px);
+    }
+
+    /* Reveal animation */
+    .reveal {
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 0.8s ease, transform 0.8s ease;
+    }
+
+    .reveal.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Result popup */
+    .popup-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 6, 18, 0.62);
+      display: grid;
+      place-items: center;
+      z-index: 90;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
+      padding: 1rem;
+    }
+
+    .popup-overlay.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .popup {
+      width: min(460px, 96%);
+      border-radius: 20px;
+      padding: 1.2rem 1.1rem 1.1rem;
+      transform: scale(0.9) translateY(16px);
+      transition: transform 0.3s ease;
+      background: rgba(8, 14, 38, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: var(--shadow-soft), var(--glow-purple);
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .popup-overlay.active .popup {
+      transform: scale(1) translateY(0);
+    }
+
+    .popup::before {
+      content: "";
+      position: absolute;
+      width: 240px;
+      height: 240px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(71, 182, 255, 0.32), transparent 70%);
+      right: -70px;
+      top: -80px;
+      pointer-events: none;
+    }
+
+    .popup h4 {
+      font-size: 1.02rem;
+      color: #e1e8ff;
+      margin-bottom: 0.4rem;
+    }
+
+    .popup .big {
+      font-size: clamp(1.4rem, 4vw, 2.2rem);
+      font-weight: 800;
+      color: white;
+      text-shadow: 0 0 22px rgba(57, 230, 255, 0.5);
+      margin-bottom: 0.8rem;
+    }
+
+    .popup small {
+      color: #b6c4ea;
+    }
+
+    .close-popup {
+      margin-top: 0.95rem;
+      border: 0;
+      padding: 0.62rem 1rem;
+      border-radius: 999px;
+      color: white;
+      background: linear-gradient(120deg, var(--secondary), var(--primary));
+      cursor: pointer;
+      box-shadow: var(--glow-purple);
+    }
+
+    @media (max-width: 980px) {
+      .hero-grid,
+      .predict-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .hero {
+        padding-top: 5.4rem;
+      }
+
+      .hero-visual {
+        min-height: 270px;
+      }
+
+      .feature-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 720px) {
+      .menu-btn {
+        display: inline-block;
+      }
+
+      .nav-links {
+        position: absolute;
+        right: 4%;
+        top: 68px;
+        width: min(230px, 92vw);
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.3rem;
+        padding: 0.7rem;
+        border-radius: 14px;
+        background: rgba(7, 11, 29, 0.95);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: var(--shadow-soft);
+        transform: scale(0.95);
+        opacity: 0;
+        visibility: hidden;
+        transform-origin: top right;
+        transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+      }
+
+      .nav-links.open {
+        opacity: 1;
+        visibility: visible;
+        transform: scale(1);
+      }
+
+      .feature-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .hero h1 {
+        font-size: clamp(1.85rem, 8vw, 2.4rem);
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="particleCanvas" aria-hidden="true"></canvas>
+
+  <header>
+    <nav class="container nav" aria-label="Main navigation">
+      <div class="logo">AI Salary Predictor</div>
+      <button class="menu-btn" id="menuBtn" aria-label="Toggle menu" aria-expanded="false">☰</button>
+      <ul class="nav-links" id="navLinks">
+        <li><a href="#home">Home</a></li>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#about">About</a></li>
+        <li><a href="#predict">Predict</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main>
+    <section id="home" class="hero">
+      <div class="container hero-grid">
+        <div class="reveal">
+          <h1>Predict Your Salary Using Machine Learning</h1>
+          <p>Powered by KNN Regression and trained on Years of Experience dataset.</p>
+          <a href="#predict" class="cta-btn" aria-label="Try salary prediction">Try Prediction</a>
+        </div>
+
+        <div class="hero-visual reveal" aria-hidden="true">
+          <div class="orb one"></div>
+          <div class="orb two"></div>
+          <div class="orb three"></div>
+          <article class="hero-card">
+            <h3>KNN Intelligence Node</h3>
+            <p>Model selected from K=1 to K=15 and deployed as <strong>best_salary_model.pkl</strong> for robust salary estimation.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="predict" class="reveal">
+      <div class="container glass glow-border predict-wrap">
+        <h2 class="section-title">Salary Prediction</h2>
+        <p class="section-subtitle">Enter your years of experience and generate a salary estimate using the trained KNN Regression model.</p>
+
+        <div class="predict-grid">
+          <article class="predict-panel">
+            <label for="experienceInput" class="field-label">Enter Years of Experience</label>
+            <div class="input-wrap">
+              <input id="experienceInput" type="number" min="0" step="0.1" placeholder="e.g. 3.5" aria-describedby="inputHelp" />
+            </div>
+            <p class="helper" id="inputHelp">Use numeric values only (e.g. 1, 2.5, 7).</p>
+            <button id="predictBtn" class="predict-btn">Predict</button>
+          </article>
+
+          <article class="result-card" aria-live="polite">
+            <div id="loading" class="loading" aria-hidden="true"></div>
+            <div class="result-title">Predicted Salary</div>
+            <div id="resultValue" class="result-value">Awaiting input...</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="container">
+        <h2 class="section-title reveal">Core Features</h2>
+        <p class="section-subtitle reveal">Built for intelligent estimation, smooth interactions, and easy backend integration.</p>
+
+        <div class="feature-grid">
+          <article class="feature-card reveal">
+            <h3>Auto Best K Selection</h3>
+            <p>Model training evaluated K values from 1 to 15 and selected the best-performing configuration automatically.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <h3>KNN Regression Engine</h3>
+            <p>Uses K-Nearest Neighbors Regression to estimate salary from Years of Experience patterns in the training data.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <h3>Accurate Estimation</h3>
+            <p>Optimized model artifact <strong>best_salary_model.pkl</strong> helps produce dependable salary predictions.</p>
+          </article>
+
+          <article class="feature-card reveal">
+            <h3>Interactive AI UI</h3>
+            <p>Responsive glassmorphism interface with animated feedback for a premium prediction experience.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="about">
+      <div class="container">
+        <h2 class="section-title reveal">About The Model</h2>
+        <div class="about-card reveal">
+          <p><strong>KNN Regression</strong> is a non-parametric machine learning method that predicts a target value by averaging outcomes from the closest data points in feature space.</p>
+          <p>For this project, the model was trained on <strong>Salary_dataset.csv</strong>, where salary is predicted from <strong>Years of Experience</strong>. Multiple K-values were tested from <strong>K=1</strong> to <strong>K=15</strong> to identify the best performance.</p>
+          <p>The best trained model was saved as <strong>best_salary_model.pkl</strong> and is ready to be connected to a Flask prediction API endpoint.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">Built using Machine Learning, HTML, CSS and JavaScript</div>
+  </footer>
+
+  <div class="popup-overlay" id="popupOverlay" role="dialog" aria-modal="true" aria-labelledby="popupTitle">
+    <div class="popup glow-border">
+      <h4 id="popupTitle">Prediction Complete</h4>
+      <div class="big" id="popupSalary">₹0</div>
+      <small id="popupNote">Estimated using KNN Regression model</small>
+      <br />
+      <button class="close-popup" id="closePopup">Close</button>
+    </div>
+  </div>
+
+  <script>
+    // Mobile menu
+    const menuBtn = document.getElementById("menuBtn");
+    const navLinks = document.getElementById("navLinks");
+
+    menuBtn.addEventListener("click", () => {
+      const isOpen = navLinks.classList.toggle("open");
+      menuBtn.setAttribute("aria-expanded", String(isOpen));
+    });
+
+    navLinks.querySelectorAll("a").forEach((link) => {
+      link.addEventListener("click", () => {
+        navLinks.classList.remove("open");
+        menuBtn.setAttribute("aria-expanded", "false");
+      });
+    });
+
+    // Scroll reveal animations
+    const reveals = document.querySelectorAll(".reveal");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("show");
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.16 }
+    );
+    reveals.forEach((el) => observer.observe(el));
+
+    // Prediction logic with loading and popup animation
+    const predictBtn = document.getElementById("predictBtn");
+    const experienceInput = document.getElementById("experienceInput");
+    const loading = document.getElementById("loading");
+    const resultValue = document.getElementById("resultValue");
+    const popupOverlay = document.getElementById("popupOverlay");
+    const popupSalary = document.getElementById("popupSalary");
+    const popupNote = document.getElementById("popupNote");
+    const closePopup = document.getElementById("closePopup");
+
+    function formatCurrency(value) {
+      return new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
+        maximumFractionDigits: 0
+      }).format(value);
+    }
+
+    function openPopup(salaryText, noteText = "Estimated using KNN Regression model") {
+      popupSalary.textContent = salaryText;
+      popupNote.textContent = noteText;
+      popupOverlay.classList.add("active");
+    }
+
+    function closePopupCard() {
+      popupOverlay.classList.remove("active");
+    }
+
+    closePopup.addEventListener("click", closePopupCard);
+    popupOverlay.addEventListener("click", (e) => {
+      if (e.target === popupOverlay) closePopupCard();
+    });
+
+    predictBtn.addEventListener("click", async () => {
+      const years = parseFloat(experienceInput.value);
+
+      if (Number.isNaN(years) || years < 0) {
+        resultValue.textContent = "Please enter a valid experience value.";
+        resultValue.style.color = "#ff94ad";
+        openPopup("Invalid Input", "Enter a non-negative numeric value for years of experience.");
+        return;
+      }
+
+      resultValue.style.color = "#ffffff";
+      loading.style.display = "block";
+      resultValue.textContent = "Calculating...";
+      predictBtn.disabled = true;
+      predictBtn.style.opacity = "0.75";
+
+      try {
+        // Placeholder delay to visualize loading animation
+        await new Promise((resolve) => setTimeout(resolve, 1200));
+
+        // Flask backend integration placeholder / live request
+        // Example:
+        // fetch('/predict', {
+        //     method: 'POST',
+        //     headers: {
+        //         'Content-Type': 'application/json'
+        //     },
+        //     body: JSON.stringify({
+        //         experience: years
+        //     })
+        // })
+        const response = await fetch('/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ experience: years })
+        });
+
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.error || 'Prediction failed');
+        }
+
+        const formatted = formatCurrency(data.predicted_salary);
+
+        resultValue.textContent = formatted;
+        openPopup(formatted, "Estimated salary generated successfully.");
+      } catch (error) {
+        resultValue.textContent = "Prediction failed. Please try again.";
+        resultValue.style.color = "#ff94ad";
+        openPopup("Error", error.message || "Unable to fetch prediction from backend.");
+      } finally {
+        loading.style.display = "none";
+        predictBtn.disabled = false;
+        predictBtn.style.opacity = "1";
+      }
+    });
+
+    // Floating particle background animation
+    const canvas = document.getElementById("particleCanvas");
+    const ctx = canvas.getContext("2d");
+    let particles = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    function createParticles() {
+      const count = Math.min(110, Math.floor((window.innerWidth * window.innerHeight) / 15000));
+      particles = Array.from({ length: count }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 2.2 + 0.5,
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: (Math.random() - 0.5) * 0.35,
+        hue: Math.random() > 0.5 ? 200 : 265,
+        alpha: Math.random() * 0.45 + 0.12
+      }));
+    }
+
+    function animateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+
+        if (p.x < -10) p.x = canvas.width + 10;
+        if (p.x > canvas.width + 10) p.x = -10;
+        if (p.y < -10) p.y = canvas.height + 10;
+        if (p.y > canvas.height + 10) p.y = -10;
+
+        const gradient = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 8);
+        gradient.addColorStop(0, `hsla(${p.hue}, 95%, 70%, ${p.alpha})`);
+        gradient.addColorStop(1, `hsla(${p.hue}, 95%, 70%, 0)`);
+
+        ctx.beginPath();
+        ctx.fillStyle = gradient;
+        ctx.arc(p.x, p.y, p.r * 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      requestAnimationFrame(animateParticles);
+    }
+
+    window.addEventListener("resize", () => {
+      resizeCanvas();
+      createParticles();
+    });
+
+    resizeCanvas();
+    createParticles();
+    animateParticles();
+  </script>
+</body>
+</html>
